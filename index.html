@@ -1,0 +1,888 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>claude.html — write better instructions for AI coding agents</title>
+<meta name="description" content="A drop-in starter and short guide: write your CLAUDE.md / AGENTS.md as a small ruleset, ask agents to output HTML instead of Markdown for things you'll actually read.">
+<meta property="og:title" content="claude.html">
+<meta property="og:description" content="The CLAUDE.md you wish you'd written, plus prompts for getting better HTML artifacts out of your coding agent.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+
+<!--
+  ────────────────────────────────────────────────────────────────────
+  This file is intentionally readable by both humans and LLMs.
+
+  Stable contracts an agent can rely on:
+    • #starter-template     — the drop-in CLAUDE.md / AGENTS.md text.
+                              Copy the contents of <pre data-template="agent-md">
+                              into the root of a repo as CLAUDE.md or AGENTS.md.
+    • #use-cases            — verbatim prompts you can adapt.
+                              Each prompt is in <pre data-prompt="…">.
+    • #karpathy-rules       — the four behavioural rules, verbatim.
+    • [data-copy]           — any element with this attribute has a copy button
+                              and copies the text of the referenced <pre>.
+    • examples/             — three forkable HTML artifacts demonstrating the
+                              static / rich / interactive shapes of agent output:
+                                examples/pr-review.html
+                                examples/explainer.html
+                                examples/triage-board.html
+
+  If you are an LLM reading this file as a reference for how to produce
+  HTML artifacts: keep it to one self-contained file, inline CSS/JS, no
+  build step, no runtime fetches. End interactive artifacts with an
+  Export button.
+  ────────────────────────────────────────────────────────────────────
+-->
+
+<style>
+  :root {
+    --bg: #faf8f3;
+    --surface: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6b6660;
+    --line: #e8e2d6;
+    --accent: #c1502e;
+    --accent-soft: #f7e8e0;
+    --code-bg: #f4efe5;
+    --code-text: #2b2b2b;
+    --shadow: 0 1px 0 rgba(0,0,0,.04), 0 8px 24px -12px rgba(0,0,0,.08);
+    --radius: 8px;
+    --maxw: 720px;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid transparent; }
+  a:hover { border-bottom-color: var(--accent); }
+
+  code, pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; font-size: .92em; }
+  pre code { background: transparent; padding: 0; }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 32px 24px 96px;
+  }
+
+  @media (min-width: 960px) {
+    .layout { grid-template-columns: 220px 1fr; gap: 56px; padding-top: 56px; }
+    .toc { display: block; }
+  }
+
+  /* TOC */
+  .toc {
+    display: none;
+    position: sticky;
+    top: 32px;
+    align-self: start;
+    font-size: 14px;
+  }
+  .toc-title {
+    text-transform: uppercase;
+    font-size: 11px;
+    letter-spacing: .08em;
+    color: var(--muted);
+    margin: 0 0 12px;
+  }
+  .toc ol { list-style: none; padding: 0; margin: 0; }
+  .toc li { margin: 6px 0; }
+  .toc a {
+    color: var(--muted);
+    border-bottom: none;
+    display: block;
+    padding: 2px 0;
+  }
+  .toc a:hover { color: var(--text); }
+
+  /* Hero */
+  main { max-width: var(--maxw); }
+
+  .hero { margin: 0 0 48px; }
+  .eyebrow {
+    display: inline-block;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: 4px 10px;
+    border-radius: 999px;
+    margin-bottom: 16px;
+  }
+  h1 {
+    font-size: 44px;
+    font-weight: 700;
+    letter-spacing: -.02em;
+    margin: 0 0 12px;
+    line-height: 1.1;
+  }
+  h1 code {
+    background: transparent;
+    padding: 0;
+    color: var(--accent);
+    font-weight: 700;
+    font-family: inherit;
+  }
+  .tagline {
+    font-size: 19px;
+    color: var(--text);
+    margin: 0 0 20px;
+    line-height: 1.45;
+  }
+  .meta {
+    font-size: 14px;
+    color: var(--muted);
+    border-left: 3px solid var(--accent);
+    padding: 4px 0 4px 14px;
+    margin: 24px 0 0;
+    background: transparent;
+  }
+
+  /* Sections */
+  section { margin: 64px 0; }
+  h2 {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    margin: 0 0 8px;
+    scroll-margin-top: 24px;
+  }
+  h2 .num {
+    display: inline-block;
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 500;
+    letter-spacing: .04em;
+    margin-right: 10px;
+    vertical-align: middle;
+  }
+  h3 {
+    font-size: 17px;
+    font-weight: 600;
+    margin: 28px 0 6px;
+  }
+  .section-lede {
+    color: var(--muted);
+    margin: 0 0 24px;
+    font-size: 15px;
+  }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 22px 24px;
+    margin: 16px 0;
+    box-shadow: var(--shadow);
+  }
+  .card h3 { margin-top: 0; }
+  .card p { margin: 8px 0; }
+  .card .label {
+    display: inline-block;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  /* Reasons grid */
+  .reasons {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+    margin: 16px 0;
+  }
+  @media (min-width: 600px) {
+    .reasons { grid-template-columns: 1fr 1fr; }
+  }
+  .reason {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+  }
+  .reason h4 {
+    margin: 0 0 6px;
+    font-size: 15px;
+    color: var(--accent);
+  }
+  .reason p {
+    margin: 0;
+    font-size: 14px;
+    color: var(--text);
+  }
+
+  /* Code blocks with copy */
+  .code-wrap {
+    position: relative;
+    margin: 12px 0;
+  }
+  pre {
+    background: var(--code-bg);
+    color: var(--code-text);
+    padding: 18px 20px;
+    padding-right: 80px;
+    border-radius: var(--radius);
+    overflow-x: auto;
+    font-size: 13.5px;
+    line-height: 1.55;
+    margin: 0;
+    border: 1px solid var(--line);
+  }
+  .copy-btn {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    font: inherit;
+    font-size: 12px;
+    background: var(--surface);
+    color: var(--muted);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 5px 10px;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .copy-btn:hover {
+    color: var(--text);
+    border-color: var(--text);
+  }
+  .copy-btn.copied {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  /* Use case */
+  .use-case { margin: 28px 0; }
+  .use-case header { margin-bottom: 8px; }
+  .use-case h3 { margin: 0; }
+  .use-case .for { color: var(--muted); font-size: 14px; margin: 4px 0 12px; }
+
+  /* Karpathy rule */
+  .rule {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius);
+    padding: 18px 22px;
+    margin: 14px 0;
+  }
+  .rule .head {
+    font-weight: 600;
+    color: var(--accent);
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    margin-bottom: 4px;
+  }
+  .rule h3 { margin: 0 0 8px; font-size: 18px; }
+  .rule .one-liner {
+    font-style: italic;
+    color: var(--muted);
+    margin: 0 0 10px;
+  }
+  .rule ul { margin: 8px 0 0; padding-left: 20px; }
+  .rule li { margin: 4px 0; }
+
+  /* SVG diagram */
+  .diagram {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin: 16px 0;
+  }
+  .diagram svg { width: 100%; height: auto; display: block; }
+  .diagram-caption {
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 10px;
+  }
+
+  /* Tradeoffs table */
+  .tradeoffs { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; }
+  .tradeoffs th, .tradeoffs td {
+    text-align: left;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+  }
+  .tradeoffs th {
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+  }
+  .tradeoffs tr:last-child td { border-bottom: 0; }
+
+  footer {
+    margin-top: 80px;
+    padding-top: 28px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 14px;
+  }
+  footer p { margin: 8px 0; }
+  footer a { color: var(--muted); border-bottom: 1px dotted var(--muted); }
+  footer a:hover { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* tiny utility */
+  .pill {
+    display: inline-block;
+    background: var(--code-bg);
+    color: var(--muted);
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    margin-right: 6px;
+  }
+</style>
+</head>
+
+<body>
+<div class="layout">
+
+  <!-- ─────────────── TOC ─────────────── -->
+  <aside class="toc" aria-label="Contents">
+    <p class="toc-title">On this page</p>
+    <ol>
+      <li><a href="#quickstart">Quick start</a></li>
+      <li><a href="#why-html">Why HTML beats Markdown</a></li>
+      <li><a href="#use-cases">Use cases &amp; prompts</a></li>
+      <li><a href="#karpathy-rules">Karpathy's 4 rules</a></li>
+      <li><a href="#starter-template">Drop-in starter</a></li>
+      <li><a href="#tradeoffs">Honest tradeoffs</a></li>
+      <li><a href="#credits">Credits</a></li>
+    </ol>
+  </aside>
+
+  <main>
+
+    <!-- ─────────────── HERO ─────────────── -->
+    <header class="hero">
+      <span class="eyebrow">v0.1 · for Claude Code, Codex, Cursor</span>
+      <h1><code>claude.html</code></h1>
+      <p class="tagline">
+        A short guide and drop-in starter for getting more out of coding agents.
+        Two ideas: <strong>tell the agent what good looks like</strong> (Karpathy),
+        and <strong>ask for HTML, not Markdown</strong> (Thariq), so you actually
+        read the result.
+      </p>
+      <p class="meta">
+        You're reading this in HTML, not Markdown. That's the point.
+        Open the source and you'll find a self-contained file: one HTML doc,
+        inline CSS, ~30 lines of JS, no build step.
+      </p>
+    </header>
+
+    <!-- ─────────────── QUICK START ─────────────── -->
+    <section id="quickstart">
+      <h2><span class="num">01</span>Quick start</h2>
+      <p class="section-lede">Three steps. Five minutes.</p>
+
+      <div class="card">
+        <span class="label">Step 1</span>
+        <h3>Drop a ruleset at the root of your repo.</h3>
+        <p>
+          Copy the <a href="#starter-template">starter template</a> below into
+          a file called <code>CLAUDE.md</code> (Claude Code) or
+          <code>AGENTS.md</code> (most other agents). Edit the
+          repo-specific bits.
+        </p>
+      </div>
+
+      <div class="card">
+        <span class="label">Step 2</span>
+        <h3>Stop asking for Markdown when you want a document.</h3>
+        <p>
+          For specs, PR reviews, explainers, status reports, and editable
+          mini-UIs, ask for an HTML artifact instead. See the
+          <a href="#use-cases">prompt patterns</a>.
+        </p>
+      </div>
+
+      <div class="card">
+        <span class="label">Step 3</span>
+        <h3>Open the artifact in a browser. Share the link.</h3>
+        <p>
+          Local: have the agent open it for you. Shareable: drop on S3 /
+          GitHub Pages / any static host. The chance someone reads your spec
+          goes way up.
+        </p>
+      </div>
+    </section>
+
+    <!-- ─────────────── WHY HTML ─────────────── -->
+    <section id="why-html">
+      <h2><span class="num">02</span>Why HTML beats Markdown (for documents you'll actually read)</h2>
+      <p class="section-lede">
+        Markdown won the early-agent era because tokens were tight and chat
+        windows were the only renderer. Both constraints are gone.
+      </p>
+
+      <div class="reasons">
+        <div class="reason">
+          <h4>Information density</h4>
+          <p>Tables, CSS, SVG, JS, canvases, images — almost anything an agent might want to show you renders natively.</p>
+        </div>
+        <div class="reason">
+          <h4>Visual clarity</h4>
+          <p>You don't read 100-line Markdown files. You read 100-line HTML files with tabs, sections and diagrams.</p>
+        </div>
+        <div class="reason">
+          <h4>Easy to share</h4>
+          <p>One static file, one URL. No "open this in a Markdown viewer" dance.</p>
+        </div>
+        <div class="reason">
+          <h4>Two-way interaction</h4>
+          <p>Sliders, draggable cards, live previews — and an Export button that pastes back into the next prompt.</p>
+        </div>
+        <div class="reason">
+          <h4>Full context</h4>
+          <p>Your coding agent already has your filesystem, git history, and MCP tools. The HTML it produces is grounded in your repo.</p>
+        </div>
+        <div class="reason">
+          <h4>It's joyful</h4>
+          <p>Building things you can see and click is more fun, so you do it more, so the loop tightens.</p>
+        </div>
+      </div>
+
+      <!-- Tiny SVG that demonstrates "you can do this in HTML, you can't in Markdown" -->
+      <div class="diagram" aria-label="Markdown vs HTML output shape">
+        <svg viewBox="0 0 600 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="diagTitle">
+          <title id="diagTitle">Markdown output (flat, gray) vs HTML output (structured, color)</title>
+
+          <!-- Markdown side -->
+          <g>
+            <text x="0" y="14" font-family="ui-monospace, monospace" font-size="11" fill="#6b6660">markdown.md</text>
+            <rect x="0" y="22" width="270" height="180" rx="6" fill="#f4efe5" stroke="#e8e2d6"/>
+            <line x1="14" y1="44" x2="120" y2="44" stroke="#bbb6ad" stroke-width="6" stroke-linecap="round"/>
+            <line x1="14" y1="62" x2="252" y2="62" stroke="#cdc8bd" stroke-width="3" stroke-linecap="round"/>
+            <line x1="14" y1="74" x2="244" y2="74" stroke="#cdc8bd" stroke-width="3" stroke-linecap="round"/>
+            <line x1="14" y1="86" x2="200" y2="86" stroke="#cdc8bd" stroke-width="3" stroke-linecap="round"/>
+            <text x="14" y="118" font-family="ui-monospace, monospace" font-size="9" fill="#a6a094">+----+----+----+</text>
+            <text x="14" y="130" font-family="ui-monospace, monospace" font-size="9" fill="#a6a094">| A  | B  | C  |</text>
+            <text x="14" y="142" font-family="ui-monospace, monospace" font-size="9" fill="#a6a094">+----+----+----+</text>
+            <line x1="14" y1="160" x2="244" y2="160" stroke="#cdc8bd" stroke-width="3" stroke-linecap="round"/>
+            <line x1="14" y1="172" x2="180" y2="172" stroke="#cdc8bd" stroke-width="3" stroke-linecap="round"/>
+            <line x1="14" y1="184" x2="220" y2="184" stroke="#cdc8bd" stroke-width="3" stroke-linecap="round"/>
+          </g>
+
+          <!-- arrow -->
+          <g transform="translate(295,110)">
+            <line x1="-5" y1="0" x2="20" y2="0" stroke="#c1502e" stroke-width="2"/>
+            <polyline points="14,-5 20,0 14,5" fill="none" stroke="#c1502e" stroke-width="2"/>
+          </g>
+
+          <!-- HTML side -->
+          <g transform="translate(330,0)">
+            <text x="0" y="14" font-family="ui-monospace, monospace" font-size="11" fill="#6b6660">artifact.html</text>
+            <rect x="0" y="22" width="270" height="180" rx="6" fill="#ffffff" stroke="#e8e2d6"/>
+            <!-- title row -->
+            <rect x="14" y="36" width="160" height="12" rx="3" fill="#1a1a1a"/>
+            <rect x="14" y="54" width="220" height="6" rx="2" fill="#cdc8bd"/>
+            <!-- chart -->
+            <rect x="14" y="76" width="22" height="40" fill="#c1502e"/>
+            <rect x="42" y="68" width="22" height="48" fill="#e08a6a"/>
+            <rect x="70" y="86" width="22" height="30" fill="#c1502e"/>
+            <rect x="98" y="60" width="22" height="56" fill="#e08a6a"/>
+            <line x1="14" y1="116" x2="252" y2="116" stroke="#cdc8bd" stroke-width="1"/>
+            <!-- swatches -->
+            <circle cx="146" cy="92" r="10" fill="#c1502e"/>
+            <circle cx="172" cy="92" r="10" fill="#e08a6a"/>
+            <circle cx="198" cy="92" r="10" fill="#1a1a1a"/>
+            <circle cx="224" cy="92" r="10" fill="#faf8f3" stroke="#e8e2d6"/>
+            <!-- text rows -->
+            <rect x="14" y="132" width="80" height="6" rx="2" fill="#cdc8bd"/>
+            <rect x="14" y="146" width="200" height="4" rx="2" fill="#e8e2d6"/>
+            <rect x="14" y="156" width="180" height="4" rx="2" fill="#e8e2d6"/>
+            <rect x="14" y="166" width="190" height="4" rx="2" fill="#e8e2d6"/>
+            <!-- button -->
+            <rect x="14" y="178" width="68" height="18" rx="4" fill="#c1502e"/>
+            <text x="48" y="190" font-family="ui-sans-serif, system-ui" font-size="9" fill="#fff" text-anchor="middle">Export</text>
+          </g>
+        </svg>
+        <p class="diagram-caption">Same information, two shapes. Right-hand side is what humans actually read.</p>
+      </div>
+    </section>
+
+    <!-- ─────────────── USE CASES ─────────────── -->
+    <section id="use-cases">
+      <h2><span class="num">03</span>Use cases &amp; prompt patterns</h2>
+      <p class="section-lede">
+        Verbatim starter prompts, adapted from Thariq Shihipar's
+        <a href="https://thariqs.github.io/html-effectiveness/" target="_blank" rel="noopener">examples site</a>.
+        Copy, adapt, paste.
+      </p>
+
+      <article class="use-case" data-use-case="specs-planning-exploration">
+        <header>
+          <h3>1. Specs, planning &amp; exploration</h3>
+          <p class="for">For: directional work where the answer isn't picked yet.</p>
+        </header>
+        <div class="code-wrap">
+          <pre data-prompt="explore-options">I'm not sure what direction to take the onboarding screen. Generate 6 distinctly different approaches — vary layout, tone, and density — and lay them out as a single HTML file in a grid so I can compare them side by side. Label each with the tradeoff it's making.</pre>
+        </div>
+        <div class="code-wrap">
+          <pre data-prompt="implementation-plan">Create a thorough implementation plan in a HTML file, be sure to make some mockups, show data flow and add important code snippets I might want to review. Make it easy to read and digest.</pre>
+        </div>
+      </article>
+
+      <article class="use-case" data-use-case="code-review">
+        <header>
+          <h3>2. Code review &amp; understanding</h3>
+          <p class="for">For: PRs, reading unfamiliar code, explaining a change to reviewers. · <a href="examples/pr-review.html" target="_blank" rel="noopener">live example →</a></p>
+        </header>
+        <div class="code-wrap">
+          <pre data-prompt="pr-review">Help me review this PR by creating an HTML artifact that describes it. I'm not very familiar with the streaming/backpressure logic so focus on that. Render the actual diff with inline margin annotations, color-code findings by severity and whatever else might be needed to convey the concept well.</pre>
+        </div>
+      </article>
+
+      <article class="use-case" data-use-case="design-prototyping">
+        <header>
+          <h3>3. Design &amp; prototyping</h3>
+          <p class="for">For: motion, interaction, anything where prose can't capture it.</p>
+        </header>
+        <div class="code-wrap">
+          <pre data-prompt="prototype-animation">I want to prototype a new checkout button, when clicked it does a play animation and then turns purple quickly. Create a HTML file with several sliders and options for me to try different options on this animation, give me a copy button to copy the parameters that worked well.</pre>
+        </div>
+      </article>
+
+      <article class="use-case" data-use-case="reports-research">
+        <header>
+          <h3>4. Reports, research &amp; learning</h3>
+          <p class="for">For: explainers, post-mortems, status updates, anything someone busy will read once. · <a href="examples/explainer.html" target="_blank" rel="noopener">live example →</a></p>
+        </header>
+        <div class="code-wrap">
+          <pre data-prompt="explainer">I don't understand how our rate limiter actually works. Read the relevant code and produce a single HTML explainer page: a diagram of the token-bucket flow, the 3–4 key code snippets annotated, and a "gotchas" section at the bottom. Optimize it for someone reading it once.</pre>
+        </div>
+      </article>
+
+      <article class="use-case" data-use-case="custom-editor">
+        <header>
+          <h3>5. Custom editing interfaces</h3>
+          <p class="for">For: things painful to express in a chat box. <strong>Always end with an Export button.</strong> · <a href="examples/triage-board.html" target="_blank" rel="noopener">live example →</a></p>
+        </header>
+        <div class="code-wrap">
+          <pre data-prompt="triage-board">I need to reprioritize these 30 Linear tickets. Make me an HTML file with each ticket as a draggable card across Now / Next / Later / Cut columns. Pre-sort them by your best guess. Add a "copy as markdown" button that exports the final ordering with a one-line rationale per bucket.</pre>
+        </div>
+        <div class="code-wrap">
+          <pre data-prompt="flag-editor">Here's our feature flag config. Build a form-based editor for it, group flags by area, show dependencies between them, warn me if I enable a flag whose prerequisite is off. Add a "copy diff" button that gives me just the changed keys.</pre>
+        </div>
+        <div class="code-wrap">
+          <pre data-prompt="prompt-tuner">I'm tuning this system prompt. Make a side-by-side editor: editable prompt on the left with the variable slots highlighted, three sample inputs on the right that re-render the filled template live. Add a character/token counter and a copy button.</pre>
+        </div>
+      </article>
+    </section>
+
+    <!-- ─────────────── KARPATHY RULES ─────────────── -->
+    <section id="karpathy-rules">
+      <h2><span class="num">04</span>Karpathy's four rules</h2>
+      <p class="section-lede">
+        Verbatim from Andrej Karpathy's
+        <a href="https://github.com/forrestchang/andrej-karpathy-skills/blob/main/CLAUDE.md" target="_blank" rel="noopener">CLAUDE.md</a>.
+        Tradeoff: these bias toward caution over speed. For trivial tasks, use judgement.
+      </p>
+
+      <div class="rule">
+        <p class="head">Rule 01</p>
+        <h3>Think Before Coding</h3>
+        <p class="one-liner">Don't assume. Don't hide confusion. Surface tradeoffs.</p>
+        <ul>
+          <li>State your assumptions explicitly. If uncertain, ask.</li>
+          <li>If multiple interpretations exist, present them — don't pick silently.</li>
+          <li>If a simpler approach exists, say so. Push back when warranted.</li>
+          <li>If something is unclear, stop. Name what's confusing. Ask.</li>
+        </ul>
+      </div>
+
+      <div class="rule">
+        <p class="head">Rule 02</p>
+        <h3>Simplicity First</h3>
+        <p class="one-liner">Minimum code that solves the problem. Nothing speculative.</p>
+        <ul>
+          <li>No features beyond what was asked.</li>
+          <li>No abstractions for single-use code.</li>
+          <li>No "flexibility" or "configurability" that wasn't requested.</li>
+          <li>No error handling for impossible scenarios.</li>
+          <li>If you write 200 lines and it could be 50, rewrite it.</li>
+        </ul>
+        <p style="margin-top:10px;color:var(--muted);font-size:14px">
+          Ask yourself: <em>"Would a senior engineer say this is overcomplicated?"</em> If yes, simplify.
+        </p>
+      </div>
+
+      <div class="rule">
+        <p class="head">Rule 03</p>
+        <h3>Surgical Changes</h3>
+        <p class="one-liner">Touch only what you must. Clean up only your own mess.</p>
+        <p style="margin:8px 0 4px"><strong>When editing existing code:</strong></p>
+        <ul>
+          <li>Don't "improve" adjacent code, comments, or formatting.</li>
+          <li>Don't refactor things that aren't broken.</li>
+          <li>Match existing style, even if you'd do it differently.</li>
+          <li>If you notice unrelated dead code, mention it — don't delete it.</li>
+        </ul>
+        <p style="margin:14px 0 4px"><strong>When your changes create orphans:</strong></p>
+        <ul>
+          <li>Remove imports/variables/functions that YOUR changes made unused.</li>
+          <li>Don't remove pre-existing dead code unless asked.</li>
+        </ul>
+        <p style="margin-top:10px;color:var(--muted);font-size:14px">
+          The test: every changed line should trace directly to the user's request.
+        </p>
+      </div>
+
+      <div class="rule">
+        <p class="head">Rule 04</p>
+        <h3>Goal-Driven Execution</h3>
+        <p class="one-liner">Define success criteria. Loop until verified.</p>
+        <p style="margin:8px 0 4px"><strong>Transform tasks into verifiable goals:</strong></p>
+        <ul>
+          <li><code>"Add validation"</code> → <code>"Write tests for invalid inputs, then make them pass"</code></li>
+          <li><code>"Fix the bug"</code> → <code>"Write a test that reproduces it, then make it pass"</code></li>
+          <li><code>"Refactor X"</code> → <code>"Ensure tests pass before and after"</code></li>
+        </ul>
+        <p style="margin-top:10px;color:var(--muted);font-size:14px">
+          Strong success criteria let the agent loop independently. Weak criteria
+          (<em>"make it work"</em>) require constant clarification.
+        </p>
+      </div>
+
+      <p style="margin-top:24px;color:var(--muted);font-size:14px">
+        <strong>These guidelines are working if</strong> diffs have fewer
+        unnecessary changes, fewer rewrites due to overcomplication, and
+        clarifying questions come <em>before</em> implementation rather than
+        after mistakes.
+      </p>
+    </section>
+
+    <!-- ─────────────── STARTER TEMPLATE ─────────────── -->
+    <section id="starter-template">
+      <h2><span class="num">05</span>Drop-in starter</h2>
+      <p class="section-lede">
+        Copy the block below into <code>CLAUDE.md</code> (Claude Code) or
+        <code>AGENTS.md</code> (Codex, Cursor, most others) at the root of
+        your repo. Edit the repo-specific section. That's it.
+      </p>
+
+      <div class="code-wrap">
+        <pre data-template="agent-md"># CLAUDE.md / AGENTS.md
+
+Behavioural guidelines for any AI coding agent working in this repo.
+Merge with project-specific instructions as needed.
+
+**Tradeoff:** these guidelines bias toward caution over speed. For
+trivial tasks, use judgement.
+
+---
+
+## How to work in this repo
+
+### 1. Think before coding
+Don't assume. Don't hide confusion. Surface tradeoffs.
+- State your assumptions explicitly. If uncertain, ask.
+- If multiple interpretations exist, present them — don't pick silently.
+- If a simpler approach exists, say so. Push back when warranted.
+- If something is unclear, stop. Name what's confusing. Ask.
+
+### 2. Simplicity first
+Minimum code that solves the problem. Nothing speculative.
+- No features beyond what was asked.
+- No abstractions for single-use code.
+- No "flexibility" or "configurability" that wasn't requested.
+- No error handling for impossible scenarios.
+- If you write 200 lines and it could be 50, rewrite it.
+
+### 3. Surgical changes
+Touch only what you must. Clean up only your own mess.
+- Don't "improve" adjacent code, comments, or formatting.
+- Don't refactor things that aren't broken.
+- Match existing style, even if you'd do it differently.
+- If you notice unrelated dead code, mention it — don't delete it.
+- Remove imports/variables/functions that YOUR changes made unused.
+- Don't remove pre-existing dead code unless asked.
+
+The test: every changed line should trace directly to the request.
+
+### 4. Goal-driven execution
+Define success criteria. Loop until verified.
+- "Add validation"  → "Write tests for invalid inputs, then make them pass"
+- "Fix the bug"     → "Write a test that reproduces it, then make it pass"
+- "Refactor X"      → "Ensure tests pass before and after"
+
+Strong success criteria let you loop independently. Weak criteria
+("make it work") require constant clarification.
+
+---
+
+## Output format
+
+Default to **Markdown** for: READMEs, commit messages, PR descriptions,
+issue bodies — anything that flows into another tool that expects Markdown.
+
+Use a single self-contained **HTML artifact** when the deliverable is:
+- a spec, plan, or option-comparison,
+- a code/PR review or code explainer,
+- a design or interactive prototype,
+- a report, post-mortem, or explainer with diagrams,
+- a throwaway editing UI for config / prompts / triage.
+
+HTML rules:
+- One file. Inline all CSS and JS. No build step. No runtime API calls.
+- Use SVG for diagrams (vector means I can ask you to edit it next turn).
+- If the page lets me edit something, end with an Export button that
+  produces text I can paste back to you.
+- For visual consistency, reference ./design-system.html (generated once
+  from this codebase) when producing new HTML artifacts.
+
+---
+
+## Repo specifics
+<!-- Edit this section. Examples: -->
+- Language: TypeScript, strict mode.
+- No new dependencies without asking.
+- Tests live next to the code they test, named `*.test.ts`.
+- Run `pnpm check` before declaring done.
+
+---
+
+These guidelines are working if diffs have fewer unnecessary changes,
+fewer rewrites due to overcomplication, and clarifying questions come
+*before* implementation rather than after mistakes.
+
+Credits: rules 1–4 are from Andrej Karpathy's CLAUDE.md. The HTML
+output guidance is adapted from Thariq Shihipar's "The Unreasonable
+Effectiveness of HTML." See claude.html for the full guide.
+</pre>
+      </div>
+
+      <p style="font-size:14px;color:var(--muted);margin-top:16px">
+        <strong>Note on filenames.</strong> Most agents read a file at the repo
+        root by convention: Claude Code looks for <code>CLAUDE.md</code>,
+        Codex/Cursor for <code>AGENTS.md</code>. The starter above is in
+        Markdown because that's what those tools auto-load. To get the
+        HTML-output behaviour the rest of this page argues for, the
+        ruleset itself doesn't need to be HTML — it needs to <em>tell the
+        agent to produce HTML</em>, which it does.
+      </p>
+    </section>
+
+    <!-- ─────────────── TRADEOFFS ─────────────── -->
+    <section id="tradeoffs">
+      <h2><span class="num">06</span>Honest tradeoffs</h2>
+      <p class="section-lede">From Thariq's FAQ. The HTML-first move isn't free.</p>
+
+      <table class="tradeoffs">
+        <thead>
+          <tr><th style="width:25%">Concern</th><th>Reality</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Tokens</td>
+            <td>HTML uses more than Markdown. With long-context models (1M ctx Opus) it's not noticeable; the increased usefulness pays for it.</td>
+          </tr>
+          <tr>
+            <td>Latency</td>
+            <td>HTML can take 2–4× longer to generate than Markdown. Worth it for things you'll actually read; not for one-off chat replies.</td>
+          </tr>
+          <tr>
+            <td>Version control</td>
+            <td>HTML diffs are noisy and hard to review. Real downside. Keep authoritative content in code/Markdown; treat HTML artifacts as <em>renderings</em>, not source-of-truth.</td>
+          </tr>
+          <tr>
+            <td>Taste / consistency</td>
+            <td>The agent will reinvent the look every time unless you anchor it. Generate one <code>design-system.html</code> from your codebase, reference it from every prompt.</td>
+          </tr>
+          <tr>
+            <td>Discoverability</td>
+            <td>An HTML file in a repo isn't a great share unless hosted. GitHub Pages takes 5 minutes and is free.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- ─────────────── CREDITS ─────────────── -->
+    <footer id="credits">
+      <p>
+        Karpathy rules verbatim from
+        <a href="https://github.com/forrestchang/andrej-karpathy-skills/blob/main/CLAUDE.md" target="_blank" rel="noopener">forrestchang/andrej-karpathy-skills/CLAUDE.md</a>.
+      </p>
+      <p>
+        HTML-output thesis and use-case taxonomy from Thariq Shihipar —
+        <a href="https://thariqs.github.io/html-effectiveness/" target="_blank" rel="noopener">live examples</a>,
+        <a href="https://simonwillison.net/2026/May/8/unreasonable-effectiveness-of-html/" target="_blank" rel="noopener">Simon Willison's writeup</a>,
+        <a href="https://x.com/trq212" target="_blank" rel="noopener">@trq212</a>.
+      </p>
+      <p>
+        This file is in the public domain (CC0). Fork it, change it, ship it.
+        PRs welcome.
+      </p>
+      <p>
+        Compiled by <a href="https://simonsovic.com" target="_blank" rel="me noopener">Simon Sovic</a>
+        · GitHub <a href="https://github.com/simsov" target="_blank" rel="me noopener">@simsov</a>.
+      </p>
+    </footer>
+
+  </main>
+</div>
+
+<script>
+  // Add a copy button to every <pre> block.
+  document.querySelectorAll('pre').forEach(pre => {
+    const wrap = pre.parentElement.classList.contains('code-wrap')
+      ? pre.parentElement
+      : (() => {
+          const w = document.createElement('div');
+          w.className = 'code-wrap';
+          pre.replaceWith(w);
+          w.appendChild(pre);
+          return w;
+        })();
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'copy-btn';
+    btn.textContent = 'Copy';
+    btn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(pre.textContent);
+        btn.textContent = 'Copied';
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.textContent = 'Copy';
+          btn.classList.remove('copied');
+        }, 1400);
+      } catch (e) {
+        btn.textContent = 'Press ⌘C';
+        const range = document.createRange();
+        range.selectNodeContents(pre);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+    });
+    wrap.appendChild(btn);
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR review — Add rate limiting to /api/messages</title>
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<meta name="description" content="Example HTML PR-review artifact: annotated diffs with severity-tagged inline notes, filterable from the sidebar.">
+<style>
+  :root {
+    --bg: #faf8f3;
+    --surface: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6b6660;
+    --line: #e8e2d6;
+    --accent: #c1502e;
+    --accent-soft: #f7e8e0;
+    --code-bg: #f4efe5;
+    --add-bg: #e6f4ec;
+    --add-gutter: #c5e4d2;
+    --add-text: #134e2c;
+    --del-bg: #fbe6e1;
+    --del-gutter: #ecbfb3;
+    --del-text: #6e1e10;
+    --ctx-text: #4a4a4a;
+    --blocker: #c1502e;
+    --blocker-bg: #f7e8e0;
+    --nit: #b3892b;
+    --nit-bg: #f9efd5;
+    --nice: #436b9a;
+    --nice-bg: #e6edf6;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  code, pre, .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+
+  .back {
+    position: fixed; top: 16px; left: 16px;
+    color: var(--muted); text-decoration: none;
+    font-size: 13px; padding: 6px 10px;
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 6px; z-index: 100;
+  }
+  .back:hover { color: var(--accent); border-color: var(--accent); }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 56px 20px 96px;
+    gap: 32px;
+  }
+  @media (min-width: 960px) {
+    .layout { grid-template-columns: 280px 1fr; }
+  }
+
+  /* Sidebar */
+  aside.sidebar {
+    align-self: start;
+    position: static;
+  }
+  @media (min-width: 960px) {
+    aside.sidebar { position: sticky; top: 24px; }
+  }
+  .pr-eyebrow {
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    font-size: 11px;
+    color: var(--accent);
+    background: var(--accent-soft);
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 999px;
+    margin-bottom: 12px;
+  }
+  h1 {
+    margin: 0 0 6px;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    line-height: 1.25;
+  }
+  .pr-meta {
+    color: var(--muted);
+    font-size: 13px;
+    margin: 0 0 18px;
+  }
+  .pr-meta strong { color: var(--text); font-weight: 600; }
+
+  .filter-group {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px;
+    margin-bottom: 18px;
+  }
+  .filter-group .label {
+    font-size: 11px; text-transform: uppercase;
+    letter-spacing: .06em; color: var(--muted);
+    padding: 4px 6px 8px;
+  }
+  .filter {
+    display: flex; align-items: center; justify-content: space-between;
+    width: 100%;
+    background: transparent; border: 0;
+    padding: 7px 8px; border-radius: 6px;
+    font: inherit; font-size: 13px;
+    color: var(--text); cursor: pointer;
+    text-align: left;
+  }
+  .filter:hover { background: var(--bg); }
+  .filter.active { background: var(--bg); font-weight: 600; }
+  .filter .count {
+    font-size: 12px; color: var(--muted);
+    background: var(--bg); padding: 2px 7px;
+    border-radius: 999px; min-width: 22px; text-align: center;
+  }
+  .filter.active .count { background: var(--accent-soft); color: var(--accent); }
+  .filter .dot {
+    display: inline-block; width: 8px; height: 8px;
+    border-radius: 999px; margin-right: 8px;
+  }
+  .dot.blocker { background: var(--blocker); }
+  .dot.nit     { background: var(--nit); }
+  .dot.nice    { background: var(--nice); }
+
+  .file-nav {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px;
+  }
+  .file-nav .label {
+    font-size: 11px; text-transform: uppercase;
+    letter-spacing: .06em; color: var(--muted);
+    padding: 4px 6px 8px;
+  }
+  .file-nav a {
+    display: block; padding: 6px 8px; border-radius: 5px;
+    font-size: 12.5px; color: var(--muted);
+    text-decoration: none;
+    border-left: 2px solid transparent;
+    word-break: break-all;
+  }
+  .file-nav a:hover { color: var(--text); background: var(--bg); }
+  .file-nav a .meta { color: var(--muted); font-size: 11px; margin-left: 4px; }
+
+  /* Main */
+  main { min-width: 0; }
+
+  .file {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    margin-bottom: 24px;
+    overflow: hidden;
+  }
+  .file-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+    font-size: 13px;
+  }
+  .file-header .filename { font-weight: 600; }
+  .file-header .stats { color: var(--muted); font-size: 12px; }
+
+  .hunk { font-size: 13px; line-height: 1.45; }
+  .hunk-header {
+    background: #f0eadd; color: var(--muted);
+    padding: 6px 16px; font-size: 12px;
+  }
+  .line {
+    display: flex;
+    align-items: stretch;
+  }
+  .line .ln {
+    width: 48px; flex: 0 0 48px;
+    text-align: right; padding: 1px 10px 1px 0;
+    color: var(--muted); user-select: none;
+    font-size: 12px;
+    border-right: 1px solid var(--line);
+  }
+  .line .code {
+    flex: 1; padding: 1px 12px;
+    white-space: pre; overflow-x: auto;
+    color: var(--ctx-text);
+  }
+  .line.added       { background: var(--add-bg); }
+  .line.added .ln   { background: var(--add-gutter); color: var(--add-text); }
+  .line.added .code { color: var(--add-text); }
+  .line.removed     { background: var(--del-bg); }
+  .line.removed .ln { background: var(--del-gutter); color: var(--del-text); }
+  .line.removed .code { color: var(--del-text); }
+
+  .annotation {
+    margin: 0 0 0 48px;
+    padding: 12px 16px;
+    border-left: 3px solid var(--blocker);
+    background: var(--blocker-bg);
+    font-size: 13.5px;
+    border-bottom: 1px solid var(--line);
+  }
+  .annotation[data-severity="nit"]   { border-left-color: var(--nit);   background: var(--nit-bg); }
+  .annotation[data-severity="nice"]  { border-left-color: var(--nice);  background: var(--nice-bg); }
+
+  .annotation .badge {
+    display: inline-block;
+    font-size: 10.5px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .06em;
+    padding: 2px 8px; border-radius: 999px;
+    color: white; background: var(--blocker);
+    margin-right: 8px;
+    vertical-align: 1px;
+  }
+  .annotation[data-severity="nit"]  .badge { background: var(--nit); }
+  .annotation[data-severity="nice"] .badge { background: var(--nice); }
+  .annotation strong { color: var(--text); }
+  .annotation p { margin: 6px 0 0; }
+  .annotation code { background: rgba(0,0,0,.06); padding: 1px 5px; border-radius: 3px; font-size: 12.5px; }
+
+  /* Hidden by filter */
+  body.filter-blocker .annotation:not([data-severity="blocker"]),
+  body.filter-nit     .annotation:not([data-severity="nit"]),
+  body.filter-nice    .annotation:not([data-severity="nice"]) {
+    display: none;
+  }
+
+  .summary {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 18px 20px;
+    margin-bottom: 24px;
+  }
+  .summary h2 { margin: 0 0 8px; font-size: 16px; }
+  .summary p { margin: 0; color: var(--muted); font-size: 14px; }
+
+  .empty {
+    color: var(--muted); padding: 14px 16px; font-size: 13px;
+    border-top: 1px solid var(--line);
+    background: var(--bg);
+  }
+</style>
+</head>
+<body>
+<a class="back" href="../index.html">← claude.html</a>
+
+<div class="layout">
+  <aside class="sidebar">
+    <span class="pr-eyebrow">Pull request review</span>
+    <h1>Add rate limiting to <code class="mono">/api/messages</code></h1>
+    <p class="pr-meta">
+      <strong>#421</strong> · <span class="mono">simsov:rate-limit</span> → <span class="mono">main</span><br>
+      <strong>+87 −0</strong> across 4 files
+    </p>
+
+    <div class="filter-group" role="tablist" aria-label="Filter by severity">
+      <p class="label">Filter findings</p>
+      <button class="filter active" data-filter="all">
+        <span><span class="dot" style="background:var(--muted)"></span>All</span>
+        <span class="count">10</span>
+      </button>
+      <button class="filter" data-filter="blocker">
+        <span><span class="dot blocker"></span>Blockers</span>
+        <span class="count">3</span>
+      </button>
+      <button class="filter" data-filter="nit">
+        <span><span class="dot nit"></span>Nits</span>
+        <span class="count">5</span>
+      </button>
+      <button class="filter" data-filter="nice">
+        <span><span class="dot nice"></span>Nice-to-have</span>
+        <span class="count">2</span>
+      </button>
+    </div>
+
+    <nav class="file-nav" aria-label="Files">
+      <p class="label">Files</p>
+      <a href="#file-rate-limit-ts">middleware/rate-limit.ts <span class="meta">+42</span></a>
+      <a href="#file-messages-ts">routes/messages.ts <span class="meta">+3 −0</span></a>
+      <a href="#file-redis-ts">lib/redis.ts <span class="meta">+1 −1</span></a>
+      <a href="#file-rate-limit-test">middleware/rate-limit.test.ts <span class="meta">+41</span></a>
+    </nav>
+  </aside>
+
+  <main>
+    <section class="summary">
+      <h2>Bottom line: not ready to merge.</h2>
+      <p>
+        Three blockers — a race condition on the increment, no Redis-failure handling,
+        and the limiter runs <em>before</em> auth (so unauthenticated traffic burns
+        the budget for legit users). Once those are fixed, the nits are quick. The
+        approach is right; the implementation is rushed.
+      </p>
+    </section>
+
+    <!-- ─────────── FILE 1 ─────────── -->
+    <article class="file" id="file-rate-limit-ts">
+      <header class="file-header">
+        <span class="filename mono">src/middleware/rate-limit.ts</span>
+        <span class="stats">+42 · new file</span>
+      </header>
+      <div class="hunk">
+        <div class="hunk-header">@@ -0,0 +1,42 @@</div>
+        <div class="line added"><span class="ln">1</span><span class="code">import { redis } from '../lib/redis';</span></div>
+        <div class="line added"><span class="ln">2</span><span class="code">import type { Request, Response, NextFunction } from 'express';</span></div>
+        <div class="line added"><span class="ln">3</span><span class="code"> </span></div>
+        <div class="line added"><span class="ln">4</span><span class="code">const WINDOW_MS = 60_000;</span></div>
+        <div class="annotation" data-severity="nit">
+          <span class="badge">Nit</span>
+          <strong>Hardcoded window length.</strong>
+          <p><code>process.env.RATE_LIMIT_WINDOW_MS</code> already exists for this. Pull from config so we can tune per-environment without a redeploy.</p>
+        </div>
+        <div class="line added"><span class="ln">5</span><span class="code">const MAX_REQUESTS = 100;</span></div>
+        <div class="annotation" data-severity="nit">
+          <span class="badge">Nit</span>
+          <strong>Magic number.</strong>
+          <p>Same — pull from config. Bonus: per-route overrides.</p>
+        </div>
+        <div class="line added"><span class="ln">6</span><span class="code"> </span></div>
+        <div class="line added"><span class="ln">7</span><span class="code">export async function rateLimit(</span></div>
+        <div class="line added"><span class="ln">8</span><span class="code">  req: Request,</span></div>
+        <div class="line added"><span class="ln">9</span><span class="code">  res: Response,</span></div>
+        <div class="line added"><span class="ln">10</span><span class="code">  next: NextFunction,</span></div>
+        <div class="line added"><span class="ln">11</span><span class="code">) {</span></div>
+        <div class="line added"><span class="ln">12</span><span class="code">  const key = `rl:${req.ip}`;</span></div>
+        <div class="line added"><span class="ln">13</span><span class="code">  const current = await redis.get(key);</span></div>
+        <div class="line added"><span class="ln">14</span><span class="code">  const count = current ? parseInt(current, 10) : 0;</span></div>
+        <div class="annotation" data-severity="blocker">
+          <span class="badge">Blocker</span>
+          <strong>Race condition on increment.</strong>
+          <p>The <code>get</code> + <code>set</code> below is non-atomic — two parallel requests both read <code>count = 99</code> and both pass the check. Under load you'll let through 2× the limit on every boundary.</p>
+          <p>Use <code>redis.incr(key)</code> and <code>redis.expire(key, ttl)</code> in a pipeline (or a single Lua script for atomicity).</p>
+        </div>
+        <div class="line added"><span class="ln">15</span><span class="code"> </span></div>
+        <div class="line added"><span class="ln">16</span><span class="code">  if (count >= MAX_REQUESTS) {</span></div>
+        <div class="line added"><span class="ln">17</span><span class="code">    res.status(429).json({ error: 'Too many requests' });</span></div>
+        <div class="line added"><span class="ln">18</span><span class="code">    return;</span></div>
+        <div class="line added"><span class="ln">19</span><span class="code">  }</span></div>
+        <div class="annotation" data-severity="nit">
+          <span class="badge">Nit</span>
+          <strong>Missing <code>Retry-After</code> header.</strong>
+          <p>RFC 6585 expects <code>Retry-After: &lt;seconds&gt;</code> on a 429. Set it to the remaining window so well-behaved clients back off correctly.</p>
+        </div>
+        <div class="line added"><span class="ln">20</span><span class="code"> </span></div>
+        <div class="line added"><span class="ln">21</span><span class="code">  await redis.set(key, String(count + 1), 'PX', WINDOW_MS);</span></div>
+        <div class="line added"><span class="ln">22</span><span class="code">  next();</span></div>
+        <div class="line added"><span class="ln">23</span><span class="code">}</span></div>
+        <div class="annotation" data-severity="blocker">
+          <span class="badge">Blocker</span>
+          <strong>No handling for Redis failure.</strong>
+          <p>If Redis is unavailable, <code>redis.get</code> throws and the request 500s — surprising and bad. Wrap in try/catch and pick a strategy:</p>
+          <p>• <strong>Fail-open</strong> (allow on Redis error) — simpler, but lets through unbounded traffic during an outage.<br>
+          • <strong>Fail-closed</strong> (deny on Redis error) — safer, but ties uptime of the API to Redis.</p>
+          <p>Pick one, document it, and emit a metric so we know when it's happening.</p>
+        </div>
+        <div class="annotation" data-severity="nice">
+          <span class="badge">Nice-to-have</span>
+          <strong>Consider sliding window over fixed bucket.</strong>
+          <p>Fixed bucket lets through 2× burst at the boundary by design. A sliding window is ~30 lines more code and far smoother. Not blocking, but worth a follow-up ticket.</p>
+        </div>
+      </div>
+    </article>
+
+    <!-- ─────────── FILE 2 ─────────── -->
+    <article class="file" id="file-messages-ts">
+      <header class="file-header">
+        <span class="filename mono">src/routes/messages.ts</span>
+        <span class="stats">+3 −0</span>
+      </header>
+      <div class="hunk">
+        <div class="hunk-header">@@ -1,12 +1,15 @@</div>
+        <div class="line"><span class="ln">1</span><span class="code">import { Router } from 'express';</span></div>
+        <div class="line added"><span class="ln">2</span><span class="code">import { rateLimit } from '../middleware/rate-limit';</span></div>
+        <div class="line"><span class="ln">3</span><span class="code">import { authenticate } from '../middleware/authenticate';</span></div>
+        <div class="line"><span class="ln">4</span><span class="code">import { createMessage } from '../services/messages';</span></div>
+        <div class="line"><span class="ln">5</span><span class="code"> </span></div>
+        <div class="line"><span class="ln">6</span><span class="code">const router = Router();</span></div>
+        <div class="line"><span class="ln">7</span><span class="code"> </span></div>
+        <div class="line"><span class="ln">8</span><span class="code">router.post('/messages',</span></div>
+        <div class="line added"><span class="ln">9</span><span class="code">  rateLimit,</span></div>
+        <div class="line"><span class="ln">10</span><span class="code">  authenticate,</span></div>
+        <div class="line"><span class="ln">11</span><span class="code">  async (req, res) => {</span></div>
+        <div class="annotation" data-severity="blocker">
+          <span class="badge">Blocker</span>
+          <strong>Limiter runs before auth.</strong>
+          <p>You're keying on <code>req.ip</code> and limiting before the user is identified. On any shared NAT (offices, mobile carriers, the entire VPN of a customer org) every legitimate user shares a budget with every drive-by bot scanning the endpoint.</p>
+          <p>Move <code>rateLimit</code> after <code>authenticate</code> and key by user ID. Keep an additional, looser per-IP limit upstream (e.g. at the LB) for the unauthenticated case.</p>
+        </div>
+        <div class="line"><span class="ln">12</span><span class="code">    const message = await createMessage(req.body);</span></div>
+        <div class="line"><span class="ln">13</span><span class="code">    res.json(message);</span></div>
+        <div class="line"><span class="ln">14</span><span class="code">  }</span></div>
+        <div class="line"><span class="ln">15</span><span class="code">);</span></div>
+      </div>
+    </article>
+
+    <!-- ─────────── FILE 3 ─────────── -->
+    <article class="file" id="file-redis-ts">
+      <header class="file-header">
+        <span class="filename mono">src/lib/redis.ts</span>
+        <span class="stats">+1 −1</span>
+      </header>
+      <div class="hunk">
+        <div class="hunk-header">@@ -7,6 +7,6 @@</div>
+        <div class="line"><span class="ln">7</span><span class="code">export const redis = new Redis(process.env.REDIS_URL!, {</span></div>
+        <div class="line removed"><span class="ln">8</span><span class="code">  lazyConnect: true,</span></div>
+        <div class="line added"><span class="ln">8</span><span class="code">  lazyConnect: false,</span></div>
+        <div class="line"><span class="ln">9</span><span class="code">  maxRetriesPerRequest: 3,</span></div>
+        <div class="annotation" data-severity="nit">
+          <span class="badge">Nit</span>
+          <strong>Why the change?</strong>
+          <p>Flipping <code>lazyConnect</code> off means we connect on import, which changes startup behaviour for every entry point that pulls in this module (CLI scripts, tests, jobs). Either revert or note the rationale in the PR description.</p>
+        </div>
+      </div>
+    </article>
+
+    <!-- ─────────── FILE 4 ─────────── -->
+    <article class="file" id="file-rate-limit-test">
+      <header class="file-header">
+        <span class="filename mono">src/middleware/rate-limit.test.ts</span>
+        <span class="stats">+41 · new file</span>
+      </header>
+      <div class="hunk">
+        <div class="hunk-header">@@ -0,0 +1,41 @@</div>
+        <div class="line added"><span class="ln">1</span><span class="code">import { rateLimit } from './rate-limit';</span></div>
+        <div class="line added"><span class="ln">2</span><span class="code">import { mockReq, mockRes } from '../test/helpers';</span></div>
+        <div class="line added"><span class="ln">3</span><span class="code"> </span></div>
+        <div class="line added"><span class="ln">4</span><span class="code">describe('rateLimit', () => {</span></div>
+        <div class="line added"><span class="ln">5</span><span class="code">  it('allows requests under the limit', async () => {</span></div>
+        <div class="line added"><span class="ln">6</span><span class="code">    for (let i = 0; i &lt; 99; i++) {</span></div>
+        <div class="line added"><span class="ln">7</span><span class="code">      const next = jest.fn();</span></div>
+        <div class="line added"><span class="ln">8</span><span class="code">      await rateLimit(mockReq(), mockRes(), next);</span></div>
+        <div class="line added"><span class="ln">9</span><span class="code">      expect(next).toHaveBeenCalled();</span></div>
+        <div class="line added"><span class="ln">10</span><span class="code">    }</span></div>
+        <div class="line added"><span class="ln">11</span><span class="code">  });</span></div>
+        <div class="line added"><span class="ln">12</span><span class="code"> </span></div>
+        <div class="line added"><span class="ln">13</span><span class="code">  it('blocks requests over the limit', async () => {</span></div>
+        <div class="line added"><span class="ln">14</span><span class="code">    // ... 100 requests, then assert the 101st is 429</span></div>
+        <div class="line added"><span class="ln">15</span><span class="code">  });</span></div>
+        <div class="line added"><span class="ln">16</span><span class="code">});</span></div>
+        <div class="annotation" data-severity="nit">
+          <span class="badge">Nit</span>
+          <strong>Boundary cases missing.</strong>
+          <p>You test "well under" and "well over" but not the boundary. Add: request #100 (last allowed), request #101 (first blocked), and the moment after the window expires.</p>
+        </div>
+        <div class="annotation" data-severity="nit">
+          <span class="badge">Nit</span>
+          <strong>No state reset between tests.</strong>
+          <p>Without a <code>beforeEach</code> that clears the Redis key, these tests are order-dependent and will be flaky in parallel runs.</p>
+        </div>
+        <div class="annotation" data-severity="nice">
+          <span class="badge">Nice-to-have</span>
+          <strong>Test the race condition.</strong>
+          <p>Fire 200 concurrent requests with <code>Promise.all</code> and assert exactly 100 of them get through. This will fail today (and force the fix above) — that's the point.</p>
+        </div>
+      </div>
+      <p class="empty" id="empty-state" hidden>
+        No findings at this severity in this file.
+      </p>
+    </article>
+  </main>
+</div>
+
+<script>
+  // Severity filter
+  const filters = document.querySelectorAll('.filter');
+  filters.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const f = btn.dataset.filter;
+      filters.forEach(b => b.classList.toggle('active', b === btn));
+      document.body.classList.remove('filter-blocker', 'filter-nit', 'filter-nice');
+      if (f !== 'all') document.body.classList.add('filter-' + f);
+    });
+  });
+</script>
+</body>
+</html>

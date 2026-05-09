@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ticket triage board — drag, sort, export</title>
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<meta name="description" content="Example interactive HTML artifact: drag tickets across Now / Next / Later / Cut, edit rationales inline, click Copy as Markdown to paste back into your agent.">
+<style>
+  :root {
+    --bg: #faf8f3;
+    --surface: #ffffff;
+    --text: #1a1a1a;
+    --muted: #6b6660;
+    --line: #e8e2d6;
+    --accent: #c1502e;
+    --accent-soft: #f7e8e0;
+    --col-now-bg:    #fceee7;
+    --col-next-bg:   #fdf6e4;
+    --col-later-bg:  #eef2f7;
+    --col-cut-bg:    #f1efeb;
+    --tag-bug:       #b32d20;
+    --tag-bug-bg:    #fbe6e2;
+    --tag-feature:   #1f6e44;
+    --tag-feature-bg:#e2f0e7;
+    --tag-debt:      #7a4a16;
+    --tag-debt-bg:   #f6ebd8;
+    --tag-design:    #5a3a8a;
+    --tag-design-bg: #ece4f4;
+    --tag-infra:     #2a5375;
+    --tag-infra-bg:  #e0e9f1;
+    --tag-sec:       #8a1f1f;
+    --tag-sec-bg:    #f8e0e0;
+    --tag-docs:      #495a3a;
+    --tag-docs-bg:   #ecefe1;
+    --tag-spike:     #6b6660;
+    --tag-spike-bg:  #ece8df;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  code, pre, .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+
+  .back {
+    position: fixed; top: 16px; left: 16px;
+    color: var(--muted); text-decoration: none;
+    font-size: 13px; padding: 6px 10px;
+    background: var(--surface); border: 1px solid var(--line);
+    border-radius: 6px; z-index: 100;
+  }
+  .back:hover { color: var(--accent); border-color: var(--accent); }
+
+  header.top {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 60px 24px 16px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    gap: 24px; flex-wrap: wrap;
+  }
+  header.top h1 {
+    margin: 0 0 6px;
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -.01em;
+  }
+  header.top p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+    max-width: 580px;
+  }
+  .actions { display: flex; gap: 8px; flex-shrink: 0; }
+  button.action {
+    font: inherit; font-size: 14px; font-weight: 600;
+    background: var(--accent); color: white;
+    border: 0; padding: 9px 16px; border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  button.action:hover { background: #a8421f; }
+  button.action:active { transform: translateY(1px); }
+  button.action.secondary {
+    background: var(--surface); color: var(--text);
+    border: 1px solid var(--line);
+  }
+  button.action.secondary:hover { border-color: var(--text); }
+  button.action.copied {
+    background: #2f7d4d;
+  }
+
+  .counts {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 24px 12px;
+    color: var(--muted); font-size: 13px;
+  }
+  .counts strong { color: var(--text); font-weight: 600; }
+
+  /* Board */
+  .board {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 8px 24px 60px;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  @media (min-width: 720px)  { .board { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 1080px) { .board { grid-template-columns: repeat(4, 1fr); } }
+
+  .col {
+    background: var(--col-now-bg);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px;
+    min-height: 320px;
+    display: flex; flex-direction: column;
+    transition: outline .12s;
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+  }
+  .col[data-col="next"]  { background: var(--col-next-bg); }
+  .col[data-col="later"] { background: var(--col-later-bg); }
+  .col[data-col="cut"]   { background: var(--col-cut-bg); }
+  .col.drag-over { outline-color: var(--accent); }
+
+  .col-head {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 4px 6px 12px;
+    font-size: 13px;
+  }
+  .col-name {
+    font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+    font-size: 12px;
+  }
+  .col-count {
+    background: rgba(0,0,0,.07); color: var(--muted);
+    padding: 2px 8px; border-radius: 999px; font-size: 11.5px;
+  }
+
+  /* Card */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px 14px 14px;
+    margin-bottom: 8px;
+    cursor: grab;
+    box-shadow: 0 1px 0 rgba(0,0,0,.03);
+    transition: transform .12s, box-shadow .12s, opacity .12s;
+  }
+  .card:active { cursor: grabbing; }
+  .card.dragging { opacity: .35; }
+  .card-head {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .card-id {
+    font-size: 11px; color: var(--muted); font-weight: 600;
+    letter-spacing: .04em;
+  }
+  .card-tags { display: flex; gap: 4px; flex-wrap: wrap; }
+  .tag {
+    font-size: 10.5px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .04em;
+    padding: 2px 7px; border-radius: 999px;
+  }
+  .tag-bug     { color: var(--tag-bug);     background: var(--tag-bug-bg); }
+  .tag-feature { color: var(--tag-feature); background: var(--tag-feature-bg); }
+  .tag-debt    { color: var(--tag-debt);    background: var(--tag-debt-bg); }
+  .tag-design  { color: var(--tag-design);  background: var(--tag-design-bg); }
+  .tag-infra   { color: var(--tag-infra);   background: var(--tag-infra-bg); }
+  .tag-sec     { color: var(--tag-sec);     background: var(--tag-sec-bg); }
+  .tag-docs    { color: var(--tag-docs);    background: var(--tag-docs-bg); }
+  .tag-spike   { color: var(--tag-spike);   background: var(--tag-spike-bg); }
+
+  .card-title {
+    font-size: 14px; font-weight: 600;
+    margin: 2px 0 6px;
+    line-height: 1.35;
+  }
+  .card-rationale {
+    font-size: 12.5px; color: var(--muted);
+    line-height: 1.4;
+    border-top: 1px dashed var(--line);
+    padding-top: 6px;
+    margin-top: 4px;
+    outline: none;
+    cursor: text;
+  }
+  .card-rationale:focus {
+    color: var(--text);
+    background: var(--accent-soft);
+    border-radius: 4px;
+    padding: 6px 8px;
+  }
+  .card-rationale:empty::before {
+    content: 'Add rationale…';
+    color: var(--line);
+  }
+
+  /* Toast */
+  #toast {
+    position: fixed; bottom: 24px; left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--text); color: var(--bg);
+    padding: 10px 18px; border-radius: 8px;
+    font-size: 14px;
+    opacity: 0; pointer-events: none;
+    transition: opacity .18s, transform .18s;
+    z-index: 1000;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Modal preview */
+  .modal-bg {
+    position: fixed; inset: 0;
+    background: rgba(26,26,26,.4);
+    display: none;
+    align-items: center; justify-content: center;
+    z-index: 200;
+    padding: 24px;
+  }
+  .modal-bg.show { display: flex; }
+  .modal {
+    background: var(--surface);
+    border-radius: 10px;
+    max-width: 640px; width: 100%;
+    max-height: 80vh;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  .modal-head {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  .modal-head h3 { margin: 0; font-size: 15px; }
+  .modal-close {
+    background: transparent; border: 0; font: inherit;
+    color: var(--muted); cursor: pointer; padding: 4px 8px;
+    border-radius: 4px;
+  }
+  .modal-close:hover { background: var(--bg); color: var(--text); }
+  .modal pre {
+    margin: 0; padding: 18px;
+    overflow: auto;
+    font-size: 13px; line-height: 1.55;
+    background: var(--code-bg, #f4efe5);
+    flex: 1;
+  }
+  .modal-foot {
+    padding: 12px 18px;
+    border-top: 1px solid var(--line);
+    display: flex; justify-content: flex-end; gap: 8px;
+  }
+</style>
+</head>
+<body>
+<a class="back" href="../index.html">← claude.html</a>
+
+<header class="top">
+  <div>
+    <h1>Sprint triage</h1>
+    <p>12 tickets, pre-sorted by my best guess. Drag to reorder, edit rationale inline, then export. Yes, this is just an HTML file.</p>
+  </div>
+  <div class="actions">
+    <button class="action secondary" id="preview-btn">Preview Markdown</button>
+    <button class="action" id="copy-btn">Copy as Markdown</button>
+  </div>
+</header>
+
+<p class="counts" id="counts"></p>
+
+<div class="board" id="board">
+  <section class="col" data-col="now">
+    <header class="col-head">
+      <span class="col-name">Now</span>
+      <span class="col-count" data-count-for="now"></span>
+    </header>
+  </section>
+  <section class="col" data-col="next">
+    <header class="col-head">
+      <span class="col-name">Next</span>
+      <span class="col-count" data-count-for="next"></span>
+    </header>
+  </section>
+  <section class="col" data-col="later">
+    <header class="col-head">
+      <span class="col-name">Later</span>
+      <span class="col-count" data-count-for="later"></span>
+    </header>
+  </section>
+  <section class="col" data-col="cut">
+    <header class="col-head">
+      <span class="col-name">Cut</span>
+      <span class="col-count" data-count-for="cut"></span>
+    </header>
+  </section>
+</div>
+
+<div id="toast">Copied to clipboard</div>
+
+<div class="modal-bg" id="modal-bg" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal">
+    <header class="modal-head">
+      <h3 id="modal-title">Markdown preview</h3>
+      <button class="modal-close" id="modal-close">Close</button>
+    </header>
+    <pre id="modal-pre"></pre>
+    <footer class="modal-foot">
+      <button class="action" id="modal-copy">Copy to clipboard</button>
+    </footer>
+  </div>
+</div>
+
+<script>
+  const TICKETS = [
+    { id: 'ENG-241', col: 'now',   tags: ['bug'],          title: 'Fix payment race on duplicate webhooks', rationale: 'Revenue blocking. We refunded 7 customers last week from this.' },
+    { id: 'BUG-89',  col: 'now',   tags: ['bug'],          title: 'Search returns stale results on Safari',  rationale: 'User-facing on a primary browser. Reported by 3 enterprise accounts.' },
+    { id: 'SEC-7',   col: 'now',   tags: ['sec'],          title: 'Rotate AWS access keys',                   rationale: 'Compliance deadline this quarter. Non-negotiable.' },
+    { id: 'BUG-92',  col: 'next',  tags: ['bug'],          title: 'Onboarding skip button broken on Android', rationale: 'Hurts activation. Smaller blast radius than BUG-89 so second.' },
+    { id: 'ENG-260', col: 'next',  tags: ['infra'],        title: 'Migrate logging from Sentry-only to Sentry + Datadog', rationale: 'Unblocks the SRE team’s Q3 dashboards.' },
+    { id: 'DOCS-3',  col: 'next',  tags: ['docs'],         title: 'Update API docs for /messages endpoint',   rationale: 'Devrel keeps fielding the same Slack questions. Cheap fix.' },
+    { id: 'DSGN-12', col: 'later', tags: ['design'],       title: 'Refresh empty states across dashboard',    rationale: 'Important but no fire. Pair with the next design sprint.' },
+    { id: 'ENG-244', col: 'later', tags: ['feature'],      title: 'Slack notifications for failed deploys',   rationale: 'Nice ergonomics for the team. Not customer-facing.' },
+    { id: 'INFRA-15',col: 'later', tags: ['infra'],        title: 'Move Postgres to Aurora',                  rationale: 'Big win on cost + ops, but multi-week project. Plan for next quarter.' },
+    { id: 'ENG-101', col: 'cut',   tags: ['spike'],        title: 'Spike: evaluate Bun for build tooling',     rationale: 'Cool but speculative. No identified pain.' },
+    { id: 'ENG-220', col: 'cut',   tags: ['debt'],         title: 'Refactor user.ts (it’s 2000 lines)',        rationale: 'It’s ugly but it works. Ship features instead.' },
+    { id: 'PROD-44', col: 'cut',   tags: ['design'],       title: 'Quarterly business review prep',           rationale: 'Not engineering work. Wrong board.' },
+  ];
+
+  const COL_ORDER = ['now', 'next', 'later', 'cut'];
+  const COL_LABEL = { now: 'Now', next: 'Next', later: 'Later', cut: 'Cut' };
+
+  const board = document.getElementById('board');
+  const cols  = Object.fromEntries(
+    [...board.querySelectorAll('.col')].map(c => [c.dataset.col, c])
+  );
+
+  function makeCard(t) {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.draggable = true;
+    card.dataset.id = t.id;
+    card.dataset.col = t.col;
+    card.innerHTML = `
+      <div class="card-head">
+        <span class="card-id">${t.id}</span>
+        <span class="card-tags">${t.tags.map(tag => `<span class="tag tag-${tag}">${tag}</span>`).join('')}</span>
+      </div>
+      <div class="card-title"></div>
+      <div class="card-rationale" contenteditable="true" spellcheck="false"></div>
+    `;
+    card.querySelector('.card-title').textContent = t.title;
+    card.querySelector('.card-rationale').textContent = t.rationale;
+
+    card.addEventListener('dragstart', e => {
+      card.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', t.id);
+    });
+    card.addEventListener('dragend', () => card.classList.remove('dragging'));
+    return card;
+  }
+
+  function render() {
+    COL_ORDER.forEach(c => {
+      // remove old cards
+      cols[c].querySelectorAll('.card').forEach(n => n.remove());
+    });
+    TICKETS.forEach(t => cols[t.col].appendChild(makeCard(t)));
+    updateCounts();
+  }
+
+  function updateCounts() {
+    COL_ORDER.forEach(c => {
+      const n = TICKETS.filter(t => t.col === c).length;
+      document.querySelector(`[data-count-for="${c}"]`).textContent = n;
+    });
+    const total = TICKETS.length;
+    document.getElementById('counts').innerHTML =
+      `<strong>${total} tickets</strong> · ` +
+      COL_ORDER.map(c => `<strong>${TICKETS.filter(t => t.col === c).length}</strong> ${COL_LABEL[c]}`).join(' · ');
+  }
+
+  // Drag/drop on columns
+  COL_ORDER.forEach(c => {
+    const el = cols[c];
+    el.addEventListener('dragover', e => {
+      e.preventDefault();
+      el.classList.add('drag-over');
+    });
+    el.addEventListener('dragleave', () => el.classList.remove('drag-over'));
+    el.addEventListener('drop', e => {
+      e.preventDefault();
+      el.classList.remove('drag-over');
+      const id = e.dataTransfer.getData('text/plain');
+      const ticket = TICKETS.find(t => t.id === id);
+      if (!ticket) return;
+
+      // capture current rationale from DOM in case it was edited
+      saveRationales();
+      ticket.col = c;
+      render();
+    });
+  });
+
+  // Save rationales from DOM back into state (called before re-render and on export)
+  function saveRationales() {
+    document.querySelectorAll('.card').forEach(card => {
+      const t = TICKETS.find(t => t.id === card.dataset.id);
+      if (t) t.rationale = card.querySelector('.card-rationale').textContent.trim();
+    });
+  }
+
+  function toMarkdown() {
+    saveRationales();
+    let out = '# Sprint triage\n\n';
+    COL_ORDER.forEach(c => {
+      out += `## ${COL_LABEL[c]}\n`;
+      const items = TICKETS.filter(t => t.col === c);
+      if (items.length === 0) {
+        out += '_(none)_\n\n';
+      } else {
+        items.forEach(t => {
+          out += `- **[${t.id}]** ${t.title}`;
+          if (t.rationale) out += ` — ${t.rationale}`;
+          out += '\n';
+        });
+        out += '\n';
+      }
+    });
+    return out.trimEnd() + '\n';
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 1600);
+  }
+
+  async function copyMarkdown(btn) {
+    try {
+      await navigator.clipboard.writeText(toMarkdown());
+      if (btn) {
+        const original = btn.textContent;
+        btn.textContent = 'Copied!';
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.textContent = original;
+          btn.classList.remove('copied');
+        }, 1400);
+      }
+      showToast('Copied to clipboard — paste back into your agent.');
+    } catch (e) {
+      showToast('Clipboard blocked — use Preview, then ⌘C.');
+    }
+  }
+
+  document.getElementById('copy-btn').addEventListener('click', e => copyMarkdown(e.currentTarget));
+  document.getElementById('preview-btn').addEventListener('click', () => {
+    document.getElementById('modal-pre').textContent = toMarkdown();
+    document.getElementById('modal-bg').classList.add('show');
+  });
+  document.getElementById('modal-close').addEventListener('click', () => {
+    document.getElementById('modal-bg').classList.remove('show');
+  });
+  document.getElementById('modal-bg').addEventListener('click', e => {
+    if (e.target.id === 'modal-bg') {
+      document.getElementById('modal-bg').classList.remove('show');
+    }
+  });
+  document.getElementById('modal-copy').addEventListener('click', e => copyMarkdown(e.currentTarget));
+
+  render();
+</script>
+</body>
+</html>
