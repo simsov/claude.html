@@ -8,11 +8,21 @@
 
 ---
 
-## Two ideas
+## Why HTML, not Markdown?
 
-**1. Tell the agent what good looks like.** Drop a tight 4-rule ruleset in your repo so every Claude Code / Codex / Cursor session starts with the same guardrails — *think before coding, simplify, surgical changes, define done.* From [Andrej Karpathy](https://github.com/forrestchang/andrej-karpathy-skills/blob/main/CLAUDE.md).
+Markdown won the early-agent era because tokens were tight and the chat window was the only renderer. Both constraints are gone — and Markdown is the wrong shape for documents humans need to *read or interact with*.
 
-**2. Ask for HTML, not Markdown.** For specs, PR reviews, explainers, status reports, mini-UIs — anything you'll actually read or share — the deliverable wants to be HTML. From [Thariq Shihipar](https://thariqs.github.io/html-effectiveness/) on the Claude Code team.
+- **Density.** Tables, CSS, SVG diagrams, charts, code, interactive elements — HTML renders anything an agent might want to show. Markdown is reduced to ASCII diagrams and unicode color tricks.
+- **Readability.** Nobody reads a 100-line Markdown spec. People do read 100-line HTML pages with sections, tabs, and visuals.
+- **Sharing.** One file, one URL. Browsers don't render `.md` natively, so a Markdown spec is an attachment; an HTML page is a link.
+- **Two-way.** Sliders, draggable cards, live previews — and an Export button that turns whatever you did in the UI back into a prompt you paste into the next agent turn.
+- **Joyful.** Building things you can see and click is more fun, so you do it more, so the loop tightens.
+
+The full argument from Thariq Shihipar (Claude Code team, Anthropic): **[the original tweet](https://x.com/trq212/status/2052809885763747935)** · [examples gallery](https://thariqs.github.io/html-effectiveness/) · [Simon Willison's writeup](https://simonwillison.net/2026/May/8/unreasonable-effectiveness-of-html/).
+
+## Plus: tell the agent what good looks like
+
+Drop a tight 4-rule ruleset in your repo so every Claude Code / Codex / Cursor session starts with the same guardrails — *think before coding, simplify, surgical changes, define "done."* Verbatim from [Andrej Karpathy's CLAUDE.md](https://github.com/forrestchang/andrej-karpathy-skills/blob/main/CLAUDE.md).
 
 That's the whole pitch. Get the drop-in ruleset and the use-case prompts from the [live guide](https://simsov.github.io/claude.html/).
 
