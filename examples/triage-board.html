@@ -344,22 +344,41 @@
     [...board.querySelectorAll('.col')].map(c => [c.dataset.col, c])
   );
 
+  // Build the card with createElement + textContent so the template is safe
+  // to fork — drop in user-controlled data and you still won't get XSS.
   function makeCard(t) {
     const card = document.createElement('div');
     card.className = 'card';
     card.draggable = true;
     card.dataset.id = t.id;
     card.dataset.col = t.col;
-    card.innerHTML = `
-      <div class="card-head">
-        <span class="card-id">${t.id}</span>
-        <span class="card-tags">${t.tags.map(tag => `<span class="tag tag-${tag}">${tag}</span>`).join('')}</span>
-      </div>
-      <div class="card-title"></div>
-      <div class="card-rationale" contenteditable="true" spellcheck="false"></div>
-    `;
-    card.querySelector('.card-title').textContent = t.title;
-    card.querySelector('.card-rationale').textContent = t.rationale;
+
+    const head = document.createElement('div');
+    head.className = 'card-head';
+    const idEl = document.createElement('span');
+    idEl.className = 'card-id';
+    idEl.textContent = t.id;
+    const tagsEl = document.createElement('span');
+    tagsEl.className = 'card-tags';
+    t.tags.forEach(tag => {
+      const tagEl = document.createElement('span');
+      tagEl.className = 'tag tag-' + tag;
+      tagEl.textContent = tag;
+      tagsEl.appendChild(tagEl);
+    });
+    head.append(idEl, tagsEl);
+
+    const title = document.createElement('div');
+    title.className = 'card-title';
+    title.textContent = t.title;
+
+    const rationale = document.createElement('div');
+    rationale.className = 'card-rationale';
+    rationale.contentEditable = 'true';
+    rationale.spellcheck = false;
+    rationale.textContent = t.rationale;
+
+    card.append(head, title, rationale);
 
     card.addEventListener('dragstart', e => {
       card.classList.add('dragging');
